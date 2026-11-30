@@ -50,7 +50,7 @@ jobs:
         run: |
           gradle -p "$PROJECT_DIR" assembleDebug
 
-      - name: Locate APK and calculate SHA-256
+      - name: Locate APK
         run: |
           APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)
 
@@ -60,48 +60,76 @@ jobs:
           fi
 
           echo "APK=$APK" >> "$GITHUB_ENV"
-          sha256sum "$APK" | tee "$PROJECT_DIR/SHA256SUMS.txt"
 
-      - name: Checkout main branch for release storage
+      - name: Checkout main release branch
         uses: actions/checkout@v6
         with:
           ref: main
           path: main-release
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish APK, retain latest ten, and update checksum
-        run: |
-          mkdir -p main-release/release
-          RELEASE_NAME="ModularCore-build-${GITHUB_RUN_NUMBER}.apk"
+      - name: Checkout old application archive branch
+        uses: actions/checkout@v6
+        with:
+          ref: old应用
+          path: old-app
+          token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Retain latest 10 APKs and archive older versions
+        run: |
+          mkdir -p main-release/release old-app/release
+          RELEASE_NAME="ModularCore-build-${GITHUB_RUN_NUMBER}.apk"
           cp "$APK" "main-release/release/$RELEASE_NAME"
 
-          cd main-release/release
           mapfile -t APK_FILES < <(
-            find . -maxdepth 1 -type f -name 'ModularCore-build-*.apk' -printf '%f\n' |
-            sort -t- -k3,3n
+            find main-release/release -maxdepth 1 -type f -name 'ModularCore-build-*.apk' -printf '%f\n' | sort -V
           )
 
           while [ "${#APK_FILES[@]}" -gt 10 ]; do
             OLDEST="${APK_FILES[0]}"
-            rm -f "$OLDEST"
+            cp "main-release/release/$OLDEST" "old-app/release/$OLDEST"
+            rm "main-release/release/$OLDEST"
             APK_FILES=("${APK_FILES[@]:1}")
           done
 
-          sha256sum "$RELEASE_NAME" > SHA256SUMS.txt
-
-          cd ../..
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A release/
-
-          if git diff --cached --quiet; then
-            echo "No release changes to publish"
-            exit 0
+          if [ "${#APK_FILES[@]}" -eq 0 ]; then
+            echo "ERROR: No APK remains in main/release"
+            exit 1
           fi
 
-          git commit -m "Publish ModularCore build ${GITHUB_RUN_NUMBER}"
-          git push origin HEAD:main
+          LATEST_APK="${APK_FILES[-1]}"
+          (
+            cd main-release/release
+            sha256sum "$LATEST_APK" > SHA256SUMS.txt
+          )
+
+      - name: Publish archived APK versions to old应用
+        run: |
+          cd old-app
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add release/
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Archive older ModularCore APK versions"
+            git push origin HEAD:"old应用"
+          fi
+
+      - name: Publish latest APKs to main/release
+        run: |
+          cd main-release
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add release/
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish ModularCore build ${GITHUB_RUN_NUMBER}"
+            git push origin HEAD:main
+          fi
+
+      - name: Calculate build SHA-256
+        run: |
+          sha256sum "$APK" | tee "$PROJECT_DIR/SHA256SUMS.txt"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
