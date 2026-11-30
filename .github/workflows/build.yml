@@ -22,10 +22,19 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
 
-      - name: Install SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Accept Android SDK licenses
+        run: |
+          yes | sdkmanager --licenses
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -36,26 +45,45 @@ jobs:
         run: |
           unzip -q ModularCore-Step3-Module-Center.zip -d step3
           PROJECT_DIR=$(find step3 -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1 | xargs dirname)
+
           if [ -z "$PROJECT_DIR" ]; then
-            echo "Gradle project not found"
+            echo "ERROR: Gradle project not found"
+            find step3 -maxdepth 4 -type f
             exit 1
           fi
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Project directory: $PROJECT_DIR"
 
       - name: Inspect Kotlin source
         run: |
-          FILE=$(find "$PROJECT_DIR" -name MainActivity.kt | head -n 1)
-          echo "Checking: $FILE"
+          FILE=$(find "$PROJECT_DIR" -name MainActivity.kt -type f | head -n 1)
+
+          if [ -z "$FILE" ]; then
+            echo "ERROR: MainActivity.kt not found"
+            exit 1
+          fi
+
+          echo "Source file: $FILE"
+          echo "----- Lines 68-84 -----"
           nl -ba "$FILE" | sed -n '68,84p'
+          echo "----- LayoutParams references -----"
+          grep -n "LayoutParams" "$FILE" || true
 
       - name: Build Step 3 APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
+        run: |
+          gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Calculate APK SHA-256
         run: |
           APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)
-          test -n "$APK"
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK not found"
+            exit 1
+          fi
+
+          echo "APK: $APK"
           sha256sum "$APK" | tee "$PROJECT_DIR/SHA256SUMS.txt"
 
       - name: Upload Step 3 APK
