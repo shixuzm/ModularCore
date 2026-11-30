@@ -437,12 +437,21 @@ class MainActivity : ComponentActivity(), IModuleContext {
                 state == dev.modularcore.runtime.ModuleState.REGISTERED) {
                 moduleManager.destroy(id)
             }
+            val moduleDirectory = File(filesDir, "modules/$id")
+            val dexDirectory = File(codeCacheDir, "plugin-dex/$id")
+            check(!moduleDirectory.exists() || moduleDirectory.deleteRecursively()) {
+                "无法删除插件文件目录"
+            }
+            check(!dexDirectory.exists() || dexDirectory.deleteRecursively()) {
+                "无法清理插件 Dex 缓存"
+            }
+            check(!moduleDirectory.exists() && !dexDirectory.exists()) {
+                "插件文件清理未完成"
+            }
             if (moduleManager.stateOf(id) == dev.modularcore.runtime.ModuleState.DESTROYED ||
                 moduleManager.stateOf(id) == dev.modularcore.runtime.ModuleState.REGISTERED) {
                 moduleManager.unregister(id)
             }
-            File(filesDir, "modules/$id").deleteRecursively()
-            File(codeCacheDir, "plugin-dex/$id").deleteRecursively()
         }.onFailure {
             setStatus("卸载失败：${it.message ?: "未知错误"}")
             return
