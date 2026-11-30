@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="false"
-        android:label="2048 测试小游戏"
+        android:label="IPC 通信测试模块"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
@@ -11,10 +11,10 @@
             android:value="true" />
         <meta-data
             android:name="dev.modularcore.MODULE_ID"
-            android:value="dev.modularcore.module.game2048" />
+            android:value="dev.modularcore.module.ipctest" />
         <meta-data
             android:name="dev.modularcore.MODULE_NAME"
-            android:value="2048 测试小游戏" />
+            android:value="IPC 通信测试模块" />
         <meta-data
             android:name="dev.modularcore.MODULE_VERSION"
             android:value="1.0.0" />
@@ -23,12 +23,21 @@
             android:value="1" />
 
         <activity
-            android:name=".Game2048Activity"
+            android:name=".IpcTestActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".IpcTestService"
+            android:exported="true"
+            android:permission="dev.modularcore.app.permission.BIND_MODULE">
+            <intent-filter>
+                <action android:name="dev.modularcore.action.BIND_MODULE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

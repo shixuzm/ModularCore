@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.modularcore.module.game2048"
+    namespace = "dev.modularcore.module.ipctest"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "dev.modularcore.module.game2048"
+        applicationId = "dev.modularcore.module.ipctest"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "ModularCore2048"
+rootProject.name = "ModularCoreIpcTest"
 include(":module-app")

@@ -1,9 +1,9 @@
-name: Build 2048 Test Module
+name: Build IPC Test Module
 
 on:
   push:
     branches:
-      - module/2048
+      - module/ipc-test
   workflow_dispatch:
 
 permissions:
@@ -25,24 +25,24 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build module APK
-        run: gradle -p modules/2048 assembleDebug
+      - name: Build IPC test module APK
+        run: gradle -p modules/ipc-test assembleDebug
 
       - name: Package and audit MCPKG
         shell: bash
         run: |
           set -euo pipefail
-          APK="modules/2048/module-app/build/outputs/apk/debug/module-app-debug.apk"
+          APK="modules/ipc-test/module-app/build/outputs/apk/debug/module-app-debug.apk"
           test -s "$APK"
-          OUT="$RUNNER_TEMP/modularcore-2048"
+          OUT="$RUNNER_TEMP/modularcore-ipc-test"
           mkdir -p "$OUT"
           cp "$APK" "$OUT/module.apk"
           HASH="$(sha256sum "$OUT/module.apk" | awk '{print toupper($1)}')"
           cat > "$OUT/module.json" <<EOF
           {
-            "id": "dev.modularcore.module.game2048",
+            "id": "dev.modularcore.module.ipctest",
             "version": "1.0.0",
-            "displayName": "2048 测试小游戏",
+            "displayName": "IPC 通信测试模块",
             "hostApiVersion": 1,
             "apkSha256": "$HASH"
           }
@@ -50,28 +50,23 @@ jobs:
           printf '%s  module.apk\n' "$HASH" > "$OUT/checksums.sha256"
           (
             cd "$OUT"
-            zip -X -q "$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg" module.json module.apk checksums.sha256
+            zip -X -q "$GITHUB_WORKSPACE/ipc-test-v1.0.0.mcpkg" module.json module.apk checksums.sha256
           )
-
-          mapfile -t ENTRIES < <(unzip -Z1 "$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg")
+          mapfile -t ENTRIES < <(unzip -Z1 "$GITHUB_WORKSPACE/ipc-test-v1.0.0.mcpkg")
           EXPECTED=$'checksums.sha256\nmodule.apk\nmodule.json'
           ACTUAL="$(printf '%s\n' "${ENTRIES[@]}" | LC_ALL=C sort)"
-          if [[ "$ACTUAL" != "$EXPECTED" ]]; then
-            echo "::error::MCPKG entries are invalid:"
+          if [[ "$ACTUAL" != "$EXPECTED" || "${#ENTRIES[@]}" -ne 3 ]]; then
+            echo "::error::MCPKG entries are invalid."
             printf '%s\n' "${ENTRIES[@]}"
             exit 1
           fi
-          if [[ "${#ENTRIES[@]}" -ne 3 ]]; then
-            echo "::error::MCPKG must contain exactly three root files."
-            exit 1
-          fi
-          unzip -t "$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg"
-          sha256sum "$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg"
+          unzip -t "$GITHUB_WORKSPACE/ipc-test-v1.0.0.mcpkg"
+          sha256sum "$GITHUB_WORKSPACE/ipc-test-v1.0.0.mcpkg"
 
-      - name: Upload MCPKG package
+      - name: Upload IPC test MCPKG
         uses: actions/upload-artifact@v7
         with:
-          name: modularcore-2048-mcpkg
-          path: 2048-v1.0.0.mcpkg
+          name: modularcore-ipc-test-mcpkg
+          path: ipc-test-v1.0.0.mcpkg
           if-no-files-found: error
           retention-days: 30
