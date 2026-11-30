@@ -10,8 +10,9 @@ import java.io.File
 /**
  * Loads verified plugin APK code into the host process.
  *
- * Plugin code is trusted executable code and runs with the host app's process
- * permissions. Only install packages signed with the host certificate.
+ * Plugin code is executable code and runs with the host app's process permissions.
+ * Certificate matching is informational only; package integrity and Host API checks
+ * are enforced by the host before this loader is called.
  */
 class PluginModuleLoader(context: Context) {
     private val appContext = context.applicationContext
