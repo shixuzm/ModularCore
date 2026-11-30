@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (currentPluginId != null) {
-                    closeCurrentPlugin()
+                    if (closeCurrentPlugin()) showPage(PAGE_HOME)
                 } else if (currentPage != PAGE_HOME) {
                     showPage(PAGE_HOME)
                 } else {
@@ -100,8 +100,8 @@ class MainActivity : ComponentActivity(), IModuleContext {
         nav.addView(settingsButton, LinearLayout.LayoutParams(0, dp(48), 1f))
         root.addView(nav, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        homeButton.setOnClickListener { closeCurrentPlugin(); showPage(PAGE_HOME) }
-        settingsButton.setOnClickListener { closeCurrentPlugin(); showPage(PAGE_SETTINGS) }
+        homeButton.setOnClickListener { if (closeCurrentPlugin()) showPage(PAGE_HOME) }
+        settingsButton.setOnClickListener { if (closeCurrentPlugin()) showPage(PAGE_SETTINGS) }
         setContentView(root)
     }
 
@@ -361,7 +361,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
 
     private fun openPlugin(id: String) {
         try {
-            closeCurrentPlugin()
+            if (!closeCurrentPlugin()) return
             val view = moduleManager.createView(id)
             moduleManager.start(id)
             currentPluginId = id
@@ -369,7 +369,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
             val back = Button(this).apply {
                 text = "返回插件列表"
                 isAllCaps = false
-                setOnClickListener { closeCurrentPlugin(); showPage(PAGE_HOME) }
+                setOnClickListener { if (closeCurrentPlugin()) showPage(PAGE_HOME) }
             }
             content.addView(back, matchWrap())
             content.addView(view, LinearLayout.LayoutParams(
@@ -381,10 +381,40 @@ class MainActivity : ComponentActivity(), IModuleContext {
         }
     }
 
-    private fun closeCurrentPlugin() {
+    private fun closeCurrentPlugin(): Boolean {
+        val id = currentPluginId ?: return true
+        return runCatching {
+            when (moduleManager.stateOf(id)) {
+                dev.modularcore.runtime.ModuleState.STARTED -> moduleManager.stop(id)
+                dev.modularcore.runtime.ModuleState.STOPPED,
+                dev.modularcore.runtime.ModuleState.CREATED -> Unit
+                else -> error("插件当前状态不允许关闭")
+            }
+            currentPluginId = null
+            true
+        }.getOrElse {
+            setStatus("关闭插件失败：${it.message ?: "未知错误"}")
+            false
+        }
+    }
+
+    override fun onPause() {
+        val id = currentPluginId
+        if (id != null && moduleManager.stateOf(id) ==
+            dev.modularcore.runtime.ModuleState.STARTED) {
+            runCatching { moduleManager.stop(id) }
+                .onFailure { setStatus("插件暂停失败：${it.message ?: "未知错误"}") }
+        }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
         val id = currentPluginId ?: return
-        runCatching { moduleManager.stop(id) }
-        currentPluginId = null
+        if (moduleManager.stateOf(id) == dev.modularcore.runtime.ModuleState.STOPPED) {
+            runCatching { moduleManager.start(id) }
+                .onFailure { setStatus("插件恢复失败：${it.message ?: "未知错误"}") }
+        }
     }
 
     private fun confirmUninstall(id: String, name: String) {
@@ -398,7 +428,9 @@ class MainActivity : ComponentActivity(), IModuleContext {
 
     private fun uninstallPlugin(id: String) {
         runCatching {
-            if (currentPluginId == id) closeCurrentPlugin()
+            if (currentPluginId == id && !closeCurrentPlugin()) {
+                error("插件未能正常停止，已取消卸载")
+            }
             val state = moduleManager.stateOf(id)
             if (state == dev.modularcore.runtime.ModuleState.CREATED ||
                 state == dev.modularcore.runtime.ModuleState.STOPPED ||
