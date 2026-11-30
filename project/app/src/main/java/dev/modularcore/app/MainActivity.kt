@@ -179,6 +179,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
     private fun importPackage(uri: Uri) {
         setStatus("正在校验插件包…")
         var staging: File? = null
+        var installedTarget: File? = null
         try {
             val entries = readPackage(uri)
             val manifest = JSONObject(String(entries.getValue("module.json"), Charsets.UTF_8))
@@ -225,12 +226,19 @@ class MainActivity : ComponentActivity(), IModuleContext {
             require(!target.exists()) { "插件目录已存在，请先卸载旧版本" }
             check(staging.renameTo(target)) { "无法完成插件安装" }
             staging = null
+            installedTarget = target
 
             loadPluginDirectory(target)
-            setStatus("插件安装成功：${descriptor.displayName}\n已安装到 ModularCore 内部。")
+            installedTarget = null
+            setStatus("插件安装成功：${descriptor.displayName}\n已安装到 ModularCore 内部。\n签名检测：${if (signatureMatches) "与宿主一致" else "不一致或无法识别（仅提示）"}。")
             showPage(PAGE_HOME)
         } catch (e: Exception) {
             staging?.deleteRecursively()
+            installedTarget?.let { target ->
+                runCatching { moduleManager.unregister(target.name) }
+                target.deleteRecursively()
+                File(codeCacheDir, "plugin-dex/${target.name}").deleteRecursively()
+            }
             setStatus("安装失败：${e.message ?: "未知错误"}")
         }
     }
@@ -280,9 +288,11 @@ class MainActivity : ComponentActivity(), IModuleContext {
         require(metadata.getString(META_VERSION)?.trim() == descriptor.version) { "插件版本不一致" }
         require(metadata.getInt(META_HOST_API, -1) == descriptor.hostApiVersion) { "插件 Host API 不一致" }
 
-        val hostSigners = signerSha256(packageInfo(packageName))
-        val pluginSigners = signerSha256(info)
-        return hostSigners.isNotEmpty() && hostSigners == pluginSigners
+        return runCatching {
+            val hostSigners = signerSha256(packageInfo(packageName))
+            val pluginSigners = signerSha256(info)
+            hostSigners.isNotEmpty() && hostSigners == pluginSigners
+        }.getOrDefault(false)
     }
 
     private fun packageInfo(targetPackage: String): PackageInfo =
