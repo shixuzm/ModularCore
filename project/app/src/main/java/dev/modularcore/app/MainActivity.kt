@@ -250,7 +250,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
         if (statusMessage.isNotBlank()) {
             content.addView(addText(statusMessage, 13f))
         }
-        content.addView(addText("框架版本：0.3.0", 14f))
+        content.addView(addText("框架版本：0.4.0", 14f))
         content.addView(addText("Host API：${ModuleApi.VERSION}", 14f))
         content.addView(addText("模块列表会在返回主页或重新打开应用时刷新。", 13f))
         content.addView(addText("提示：安装与卸载均由 Android 系统处理，并需要用户确认。", 13f))
