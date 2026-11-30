@@ -2,13 +2,11 @@ package dev.modularcore.app
 
 import android.content.Intent
 import android.app.AlertDialog
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
@@ -120,7 +118,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
 
     private fun renderHome() {
         content.addView(addText("已安装模块", 26f, true))
-        content.addView(addText("这里仅显示已安装并声明 ModularCore 模块标识的外部模块。", 14f))
+        content.addView(addText("这里仅显示身份、签名及 Host API 验证通过的外部模块。", 14f))
         val modules = findInstalledModules()
         if (modules.isEmpty()) {
             val empty = LinearLayout(this).apply {
