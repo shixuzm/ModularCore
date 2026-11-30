@@ -1,6 +1,8 @@
 package dev.modularcore.app
 
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.app.AlertDialog
 import android.net.Uri
 import android.os.Build
@@ -280,9 +282,23 @@ class MainActivity : ComponentActivity(), IModuleContext {
             val checksumMatch = Regex("^([A-Fa-f0-9]{64})\\s+\\*?module\\.apk$").matchEntire(checksumText)
                 ?: throw IllegalArgumentException("checksums.sha256 格式错误")
             val listedHash = checksumMatch.groupValues[1].uppercase()
-            require(declaredHash == PINNED_MODULE_APK_SHA256) { "模块声明的校验值不在宿主信任白名单中" }
-            require(listedHash == PINNED_MODULE_APK_SHA256) { "checksums.sha256 与宿主白名单不一致" }
-            require(actualHash == PINNED_MODULE_APK_SHA256) { "模块 APK SHA-256 校验失败" }
+            require(declaredHash == actualHash) { "module.json 中的 APK SHA-256 与实际文件不一致" }
+            require(listedHash == actualHash) { "checksums.sha256 与实际 APK SHA-256 不一致" }
+
+            val temporaryApk = File(cacheDir, "module-validation.apk")
+            temporaryApk.writeBytes(apkBytes)
+            try {
+                validateModuleApkIdentity(
+                    temporaryApk = temporaryApk,
+                    moduleId = moduleId,
+                    displayName = displayName,
+                    version = version,
+                    hostApiVersion = hostApi
+                )
+            } finally {
+                temporaryApk.delete()
+            }
+
             val outDir = File(cacheDir, "verified-modules").apply { mkdirs() }
             val apkFile = File(outDir, "module-$actualHash.apk")
             apkFile.writeBytes(apkBytes)
@@ -312,6 +328,90 @@ class MainActivity : ComponentActivity(), IModuleContext {
         catch (e: Exception) { setStatus("无法打开系统安装器：${e.message}") }
     }
 
+    private fun validateModuleApkIdentity(
+        temporaryApk: File,
+        moduleId: String,
+        displayName: String,
+        version: String,
+        hostApiVersion: Int
+    ) {
+        val flags = PackageManager.GET_META_DATA or signingFlags()
+        val archiveInfo = if (Build.VERSION.SDK_INT >= 33) {
+            packageManager.getPackageArchiveInfo(
+                temporaryApk.absolutePath,
+                PackageManager.PackageInfoFlags.of(flags.toLong())
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageArchiveInfo(temporaryApk.absolutePath, flags)
+        } ?: throw IllegalArgumentException("无法读取模块 APK 的 Android 包信息")
+
+        require(archiveInfo.packageName == moduleId) {
+            "module.json 的模块 ID 与 APK applicationId 不一致"
+        }
+
+        val metadata = archiveInfo.applicationInfo?.metaData
+            ?: throw IllegalArgumentException("模块 APK 缺少 ModularCore 身份声明")
+        require(metadata.getBoolean(ExternalModuleRegistry.META_MARKER, false)) {
+            "APK 未声明为 ModularCore 外部模块"
+        }
+        require(metadata.getString(ExternalModuleRegistry.META_ID) == moduleId) {
+            "APK 内声明的模块 ID 与 module.json 不一致"
+        }
+        require(metadata.getString(ExternalModuleRegistry.META_NAME)?.trim() == displayName) {
+            "APK 内模块名称与 module.json 不一致"
+        }
+        require(metadata.getString(ExternalModuleRegistry.META_VERSION)?.trim() == version) {
+            "APK 内模块版本与 module.json 不一致"
+        }
+        require(metadata.getInt(ExternalModuleRegistry.META_HOST_API, -1) == hostApiVersion) {
+            "APK 内 Host API 版本与 module.json 不一致"
+        }
+
+        val hostPackageInfo = packageInfo(packageName)
+        val hostSigners = signerSha256(hostPackageInfo)
+        val moduleSigners = signerSha256(archiveInfo)
+        require(hostSigners.isNotEmpty() && moduleSigners.isNotEmpty()) {
+            "无法读取宿主或模块 APK 的签名证书"
+        }
+        require(hostSigners == moduleSigners) {
+            "模块 APK 签名证书与宿主不一致；请使用统一签名密钥构建"
+        }
+    }
+
+    private fun packageInfo(targetPackage: String): PackageInfo =
+        if (Build.VERSION.SDK_INT >= 33) {
+            packageManager.getPackageInfo(
+                targetPackage,
+                PackageManager.PackageInfoFlags.of(signingFlags().toLong())
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(targetPackage, signingFlags())
+        }
+
+    private fun signingFlags(): Int =
+        if (Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+
+    private fun signerSha256(info: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures
+        } ?: emptyArray()
+
+        return signatures.map { signature ->
+            MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                .joinToString("") { byte -> "%02X".format(byte) }
+        }.toSet()
+    }
+
     private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
@@ -334,8 +434,6 @@ class MainActivity : ComponentActivity(), IModuleContext {
     companion object {
         private const val PAGE_HOME = 0
         private const val PAGE_SETTINGS = 1
-        private const val PINNED_MODULE_APK_SHA256 =
-            "C7BF034391E18EF447E6AA1E507F17FA87AB7D73CA746A9E6185DFAC05DAB316"
         private const val MAX_APK_BYTES = 100 * 1024 * 1024
         private const val MAX_PACKAGE_BYTES = 110L * 1024 * 1024
         private val REQUIRED_ENTRIES = setOf("module.json", "module.apk", "checksums.sha256")
