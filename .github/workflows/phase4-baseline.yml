@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           unzip -q ModularCore-Step3-Module-Center.zip -d extracted
-          PROJECT_DIR="$(find extracted -type f \\( -name settings.gradle -o -name settings.gradle.kts \\) -print -quit | xargs -r dirname)"
+          PROJECT_DIR="$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit | xargs -r dirname)"
           if [ -z "$PROJECT_DIR" ]; then
             echo "Gradle project was not found in the Step 3 archive."
             find extracted -maxdepth 4 -type f
