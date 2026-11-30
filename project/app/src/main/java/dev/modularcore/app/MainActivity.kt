@@ -1,8 +1,10 @@
 package dev.modularcore.app
 
 import android.app.AlertDialog
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -208,7 +210,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
 
             val tempApk = File(cacheDir, "plugin-validation.apk")
             tempApk.writeBytes(apkBytes)
-            try {
+            val signatureMatches = try {
                 validatePluginApk(tempApk, descriptor)
             } finally {
                 tempApk.delete()
@@ -257,8 +259,12 @@ class MainActivity : ComponentActivity(), IModuleContext {
         return entries
     }
 
-    private fun validatePluginApk(apk: File, descriptor: ModuleDescriptor) {
-        val flags = PackageManager.GET_META_DATA
+    /**
+     * Checks the plugin certificate for information only.
+     * A mismatch or unavailable certificate must never block installation/loading.
+     */
+    private fun validatePluginApk(apk: File, descriptor: ModuleDescriptor): Boolean {
+        val flags = PackageManager.GET_META_DATA or signingFlags()
         val info = if (Build.VERSION.SDK_INT >= 33) {
             packageManager.getPackageArchiveInfo(
                 apk.absolutePath, PackageManager.PackageInfoFlags.of(flags.toLong()))
@@ -273,6 +279,38 @@ class MainActivity : ComponentActivity(), IModuleContext {
         require(metadata.getString(META_NAME)?.trim() == descriptor.displayName) { "插件名称不一致" }
         require(metadata.getString(META_VERSION)?.trim() == descriptor.version) { "插件版本不一致" }
         require(metadata.getInt(META_HOST_API, -1) == descriptor.hostApiVersion) { "插件 Host API 不一致" }
+
+        val hostSigners = signerSha256(packageInfo(packageName))
+        val pluginSigners = signerSha256(info)
+        return hostSigners.isNotEmpty() && hostSigners == pluginSigners
+    }
+
+    private fun packageInfo(targetPackage: String): PackageInfo =
+        if (Build.VERSION.SDK_INT >= 33) {
+            packageManager.getPackageInfo(
+                targetPackage, PackageManager.PackageInfoFlags.of(signingFlags().toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(targetPackage, signingFlags())
+        }
+
+    private fun signingFlags(): Int =
+        if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+        else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+
+    private fun signerSha256(info: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners
+        else {
+            @Suppress("DEPRECATION")
+            info.signatures
+        } ?: emptyArray()
+        return signatures.map { signature ->
+            MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
+                .joinToString("") { "%02X".format(it) }
+        }.toSet()
     }
 
     private fun loadStoredPlugins() {
