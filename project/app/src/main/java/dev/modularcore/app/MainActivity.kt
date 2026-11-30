@@ -227,7 +227,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
             staging = null
 
             loadPluginDirectory(target)
-            setStatus("插件安装成功：${descriptor.displayName}\\n已安装到 ModularCore 内部。")
+            setStatus("插件安装成功：${descriptor.displayName}\n已安装到 ModularCore 内部。")
             showPage(PAGE_HOME)
         } catch (e: Exception) {
             staging?.deleteRecursively()
