@@ -2,7 +2,6 @@ package dev.modularcore.app
 
 import android.content.Intent
 import android.app.AlertDialog
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -20,7 +19,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import dev.modularcore.api.IModuleContext
 import dev.modularcore.api.ModuleApi
+import dev.modularcore.runtime.ExternalModuleRegistry
 import dev.modularcore.runtime.ModuleManager
+import dev.modularcore.runtime.RegisteredModule
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
     override val hostApiVersion: Int = ModuleApi.VERSION
 
     private lateinit var moduleManager: ModuleManager
+    private lateinit var moduleRegistry: ExternalModuleRegistry
     private lateinit var content: LinearLayout
     private lateinit var homeButton: Button
     private lateinit var settingsButton: Button
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         moduleManager = ModuleManager(this)
+        moduleRegistry = ExternalModuleRegistry(this)
         buildShell()
         showPage(PAGE_HOME)
     }
@@ -130,13 +133,8 @@ class MainActivity : ComponentActivity(), IModuleContext {
             content.addView(empty, matchWrap())
         } else {
             modules.forEach { app ->
-                val info = app.metaData
-                val name = info?.getString(META_NAME)?.takeIf { it.isNotBlank() }
-                    ?: packageManager.getApplicationLabel(app).toString()
-                val version = info?.getString(META_VERSION)?.takeIf { it.isNotBlank() }
-                    ?: runCatching {
-                        packageManager.getPackageInfo(app.packageName, 0).versionName ?: "未知"
-                    }.getOrDefault("未知")
+                val name = app.displayName
+                val version = app.version
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(16), dp(12), dp(16), dp(12))
@@ -146,7 +144,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
                 card.addView(addText(name, 17f, true))
                 card.addView(addText("版本：$version", 13f))
                 card.addView(addText("包名：${app.packageName}", 12f))
-                card.addView(addText("状态：已安装（由 Android 系统管理）", 13f))
+                card.addView(addText("状态：身份与签名验证通过", 13f))
                 val actions = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.END
@@ -182,22 +180,19 @@ class MainActivity : ComponentActivity(), IModuleContext {
         }
     }
 
-    private fun showModuleDetails(app: ApplicationInfo) {
-        val info = app.metaData
-        val name = info?.getString(META_NAME)?.takeIf { it.isNotBlank() }
-            ?: packageManager.getApplicationLabel(app).toString()
-        val version = info?.getString(META_VERSION)?.takeIf { it.isNotBlank() }
-            ?: runCatching {
-                packageManager.getPackageInfo(app.packageName, 0).versionName ?: "未知"
-            }.getOrDefault("未知")
+    private fun showModuleDetails(app: RegisteredModule) {
+        val name = app.displayName
+        val version = app.version
         AlertDialog.Builder(this)
             .setTitle(name)
             .setMessage(
                 "模块名称：$name\\n" +
                 "模块版本：$version\\n" +
                 "应用包名：${app.packageName}\\n" +
-                "Host API：${info?.getInt(META_HOST_API, -1) ?: -1}\\n" +
-                "安装状态：已安装"
+                "模块 ID：${app.moduleId}\\n" +
+                "Host API：${app.hostApiVersion}\\n" +
+                "签名证书 SHA-256：${app.signerSha256}\\n" +
+                "注册状态：身份验证通过"
             )
             .setPositiveButton("确定", null)
             .setNeutralButton("卸载") { _, _ ->
@@ -221,20 +216,8 @@ class MainActivity : ComponentActivity(), IModuleContext {
             .show()
     }
 
-    private fun findInstalledModules(): List<ApplicationInfo> {
-        val apps = if (Build.VERSION.SDK_INT >= 33) {
-            packageManager.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(
-                PackageManager.GET_META_DATA.toLong()))
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-        }
-        return apps.filter { app ->
-            app.packageName != packageName &&
-                app.metaData?.getBoolean(META_MARKER, false) == true &&
-                app.metaData?.getInt(META_HOST_API, -1) == ModuleApi.VERSION
-        }.sortedBy { packageManager.getApplicationLabel(it).toString().lowercase() }
-    }
+    private fun findInstalledModules(): List<RegisteredModule> =
+        moduleRegistry.scan()
 
     private fun renderSettings() {
         content.addView(addText("设置", 26f, true))
@@ -353,10 +336,6 @@ class MainActivity : ComponentActivity(), IModuleContext {
     companion object {
         private const val PAGE_HOME = 0
         private const val PAGE_SETTINGS = 1
-        private const val META_MARKER = "dev.modularcore.EXTERNAL_MODULE"
-        private const val META_NAME = "dev.modularcore.MODULE_NAME"
-        private const val META_VERSION = "dev.modularcore.MODULE_VERSION"
-        private const val META_HOST_API = "dev.modularcore.HOST_API_VERSION"
         private const val PINNED_MODULE_APK_SHA256 =
             "C7BF034391E18EF447E6AA1E507F17FA87AB7D73CA746A9E6185DFAC05DAB316"
         private const val MAX_APK_BYTES = 100 * 1024 * 1024
