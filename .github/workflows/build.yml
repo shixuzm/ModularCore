@@ -1,4 +1,4 @@
-name: Build ModularCore APK
+name: Build ModularCore Step 3 APK
 
 on:
   push:
@@ -41,21 +41,23 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract project
-        run: unzip -q ModularCore-Step2-Module-Center.zip
+      - name: Extract Step 3 project
+        run: |
+          unzip -q ModularCore-Step3-Module-Center.zip
+          test -d ModularCore-Step3
 
-      - name: Build APK
-        run: gradle -p ModularCore-Step2 assembleDebug
+      - name: Build Step 3 APK
+        run: gradle -p ModularCore-Step3 assembleDebug
 
       - name: Calculate APK SHA-256
         run: |
-          cd ModularCore-Step2/app/build/outputs/apk/debug
+          cd ModularCore-Step3/app/build/outputs/apk/debug
           sha256sum app-debug.apk | tee SHA256SUMS.txt
 
-      - name: Upload APK
+      - name: Upload Step 3 APK
         uses: actions/upload-artifact@v4
         with:
-          name: ModularCore-Step2-APK
+          name: ModularCore-Step3-APK
           path: |
-            ModularCore-Step2/app/build/outputs/apk/debug/*.apk
-            ModularCore-Step2/app/build/outputs/apk/debug/SHA256SUMS.txt
+            ModularCore-Step3/app/build/outputs/apk/debug/*.apk
+            ModularCore-Step3/app/build/outputs/apk/debug/SHA256SUMS.txt
