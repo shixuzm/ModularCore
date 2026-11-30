@@ -1,74 +1,67 @@
 name: Build ModularCore Step 3 APK
 
 on:
-  push:
-  workflow_dispatch:
+push:
+workflow_dispatch:
 
 permissions:
-  contents: read
+contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+build:
+runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+steps:
+  - name: Checkout
+    uses: actions/checkout@v4
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+  - name: Setup Java
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: '17'
 
-      - name: Locate Android SDK
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+  - name: Setup Android SDK
+    uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK packages
-        run: |
-          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)
-          test -n "$SDKMANAGER"
-          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
+  - name: Install SDK packages
+    run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+  - name: Setup Gradle
+    uses: gradle/actions/setup-gradle@v4
+    with:
+      gradle-version: '8.9'
 
-      - name: Extract Step 3 project
-        run: |
-          unzip -q ModularCore-Step3-Module-Center.zip
-          PROJECT_DIR=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) -not -path './.git/*' | head -n 1 | xargs -r dirname)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Gradle settings file not found."
-            find . -maxdepth 4 -type f | head -n 100
-            exit 1
-          fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project directory: $PROJECT_DIR"
+  - name: Extract Step 3 project
+    run: |
+      unzip -q ModularCore-Step3-Module-Center.zip -d step3
+      PROJECT_DIR=$(find step3 -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1 | xargs dirname)
+      if [ -z "$PROJECT_DIR" ]; then
+        echo "Gradle project not found"
+        exit 1
+      fi
+      echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      echo "Project directory: $PROJECT_DIR"
 
-      - name: Build Step 3 APK
-        run: gradle -p "$PROJECT_DIR" assembleDebug
+  - name: Fix LayoutParams reference
+    run: |
+      FILE=$(find "$PROJECT_DIR" -name MainActivity.kt | head -n 1)
+      echo "Checking: $FILE"
+      sed -n '65,85p' "$FILE"
 
-      - name: Calculate APK SHA-256
-        run: |
-          APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)
-          if [ -z "$APK" ]; then
-            echo "ERROR: APK not found."
-            exit 1
-          fi
-          sha256sum "$APK" | tee "$PROJECT_DIR/SHA256SUMS.txt"
+  - name: Build Step 3 APK
+    run: gradle -p "$PROJECT_DIR" assembleDebug
 
-      - name: Upload Step 3 APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: ModularCore-Step3-APK
-          path: |
-            ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
-            ${{ env.PROJECT_DIR }}/SHA256SUMS.txt
+  - name: Calculate APK SHA-256
+    run: |
+      APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)
+      test -n "$APK"
+      sha256sum "$APK" | tee "$PROJECT_DIR/SHA256SUMS.txt"
+
+  - name: Upload Step 3 APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: ModularCore-Step3-APK
+      path: |
+        ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
+        ${{ env.PROJECT_DIR }}/SHA256SUMS.txt
