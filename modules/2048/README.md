@@ -16,7 +16,7 @@
 ## 当前接入限制（重要）
 此模块是用于验证模块分发链路的测试样例，不代表宿主已经具备跨进程 UI 承载能力。宿主已取消固定 APK SHA-256 白名单：`module.json.apkSha256` 与 `checksums.sha256` 现在只用于核对 APK 文件完整性；宿主会在安装前读取 APK 的真实包名、Manifest 模块身份、版本、Host API 和签名证书，并要求 APK 签名证书与宿主自身证书一致。安装后，注册器还会再次检查宿主与模块签名一致性。
 
-当前模块工作流仍使用临时 debug 签名，而宿主测试构建也未配置统一签名 keystore，因此两者的证书通常不一致，**目前不能保证导入通过**。下一步需要配置长期保存的统一发布 keystore，并让宿主与模块构建都从 GitHub Secrets 安全读取同一签名身份。不得通过伪造 SHA-256 或放宽签名验证来绕过这一要求。
+模块工作流和宿主工作流均已支持从 Repository Secrets 读取统一签名 keystore：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。若四项未全部配置，仍会回退到临时 Debug 签名，**不能通过宿主同签名验证**。不得通过伪造 SHA-256 或放宽签名验证来绕过这一要求。
 
 ## 身份信息
 - Module ID / applicationId: `dev.modularcore.module.game2048`
