@@ -47,18 +47,18 @@ jobs:
             "apkSha256": "$HASH"
           }
           EOF
-          printf '%s  module.apk\\n' "$HASH" > "$OUT/checksums.sha256"
+          printf '%s  module.apk\n' "$HASH" > "$OUT/checksums.sha256"
           (
             cd "$OUT"
             zip -X -q "$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg" module.json module.apk checksums.sha256
           )
 
           mapfile -t ENTRIES < <(unzip -Z1 "$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg")
-          EXPECTED=$'checksums.sha256\\nmodule.apk\\nmodule.json'
-          ACTUAL="$(printf '%s\\n' "${ENTRIES[@]}" | LC_ALL=C sort)"
+          EXPECTED=$'checksums.sha256\nmodule.apk\nmodule.json'
+          ACTUAL="$(printf '%s\n' "${ENTRIES[@]}" | LC_ALL=C sort)"
           if [[ "$ACTUAL" != "$EXPECTED" ]]; then
             echo "::error::MCPKG entries are invalid:"
-            printf '%s\\n' "${ENTRIES[@]}"
+            printf '%s\n' "${ENTRIES[@]}"
             exit 1
           fi
           if [[ "${#ENTRIES[@]}" -ne 3 ]]; then
