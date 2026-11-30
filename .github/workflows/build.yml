@@ -26,8 +26,8 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           echo "SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
       - name: Install Android SDK packages
         run: |
@@ -44,20 +44,31 @@ jobs:
       - name: Extract Step 3 project
         run: |
           unzip -q ModularCore-Step3-Module-Center.zip
-          test -d ModularCore-Step3
+          PROJECT_DIR=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) -not -path './.git/*' | head -n 1 | xargs -r dirname)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: Gradle settings file not found."
+            find . -maxdepth 4 -type f | head -n 100
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project directory: $PROJECT_DIR"
 
       - name: Build Step 3 APK
-        run: gradle -p ModularCore-Step3 assembleDebug
+        run: gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Calculate APK SHA-256
         run: |
-          cd ModularCore-Step3/app/build/outputs/apk/debug
-          sha256sum app-debug.apk | tee SHA256SUMS.txt
+          APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK not found."
+            exit 1
+          fi
+          sha256sum "$APK" | tee "$PROJECT_DIR/SHA256SUMS.txt"
 
       - name: Upload Step 3 APK
         uses: actions/upload-artifact@v4
         with:
           name: ModularCore-Step3-APK
           path: |
-            ModularCore-Step3/app/build/outputs/apk/debug/*.apk
-            ModularCore-Step3/app/build/outputs/apk/debug/SHA256SUMS.txt
+            ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
+            ${{ env.PROJECT_DIR }}/SHA256SUMS.txt
