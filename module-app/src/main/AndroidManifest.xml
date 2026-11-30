@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:allowBackup="false"
+        android:label="2048 测试小游戏"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <meta-data
+            android:name="dev.modularcore.EXTERNAL_MODULE"
+            android:value="true" />
+        <meta-data
+            android:name="dev.modularcore.MODULE_ID"
+            android:value="dev.modularcore.module.game2048" />
+        <meta-data
+            android:name="dev.modularcore.MODULE_NAME"
+            android:value="2048 测试小游戏" />
+        <meta-data
+            android:name="dev.modularcore.MODULE_VERSION"
+            android:value="1.0.0" />
+        <meta-data
+            android:name="dev.modularcore.HOST_API_VERSION"
+            android:value="1" />
+
+        <activity
+            android:name=".Game2048Activity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

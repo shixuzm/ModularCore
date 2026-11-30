@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "ModularCore"
-include(":app", ":module-api", ":module-runtime")
+rootProject.name = "ModularCore2048"
+include(":module-app")
