@@ -25,14 +25,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build debug APK
-        run: gradle -p . assembleDebug
+      - name: Build module APK
+        run: gradle -p modules/2048 assembleDebug
 
-      - name: Package MCPKG
+      - name: Package and audit MCPKG
         shell: bash
         run: |
           set -euo pipefail
-          APK="module-app/build/outputs/apk/debug/module-app-debug.apk"
+          APK="modules/2048/module-app/build/outputs/apk/debug/module-app-debug.apk"
           test -s "$APK"
           OUT="$RUNNER_TEMP/modularcore-2048"
           mkdir -p "$OUT"
@@ -47,20 +47,31 @@ jobs:
             "apkSha256": "$HASH"
           }
           EOF
-          printf '%s  module.apk\n' "$HASH" > "$OUT/checksums.sha256"
+          printf '%s  module.apk\\n' "$HASH" > "$OUT/checksums.sha256"
           (
             cd "$OUT"
             zip -X -q "$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg" module.json module.apk checksums.sha256
           )
-          cp "$APK" "$GITHUB_WORKSPACE/2048-v1.0.0.apk"
-          sha256sum "$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg" "$GITHUB_WORKSPACE/2048-v1.0.0.apk"
 
-      - name: Upload module package
+          mapfile -t ENTRIES < <(unzip -Z1 "$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg")
+          EXPECTED=$'checksums.sha256\\nmodule.apk\\nmodule.json'
+          ACTUAL="$(printf '%s\\n' "${ENTRIES[@]}" | LC_ALL=C sort)"
+          if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "::error::MCPKG entries are invalid:"
+            printf '%s\\n' "${ENTRIES[@]}"
+            exit 1
+          fi
+          if [[ "${#ENTRIES[@]}" -ne 3 ]]; then
+            echo "::error::MCPKG must contain exactly three root files."
+            exit 1
+          fi
+          unzip -t "$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg"
+          sha256sum "$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg"
+
+      - name: Upload MCPKG package
         uses: actions/upload-artifact@v7
         with:
           name: modularcore-2048-mcpkg
-          path: |
-            2048-v1.0.0.mcpkg
-            2048-v1.0.0.apk
+          path: 2048-v1.0.0.mcpkg
           if-no-files-found: error
           retention-days: 30
