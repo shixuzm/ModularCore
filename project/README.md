@@ -40,11 +40,12 @@ C7BF034391E18EF447E6AA1E507F17FA87AB7D73CA746A9E6185DFAC05DAB316  module.apk
 主页仅展示已安装且声明以下 Android manifest meta-data 的外部模块：
 ```xml
 <meta-data android:name="dev.modularcore.EXTERNAL_MODULE" android:value="true" />
+<meta-data android:name="dev.modularcore.MODULE_ID" android:value="dev.example.sample" />
 <meta-data android:name="dev.modularcore.HOST_API_VERSION" android:value="1" />
 <meta-data android:name="dev.modularcore.MODULE_NAME" android:value="模块显示名称" />
 <meta-data android:name="dev.modularcore.MODULE_VERSION" android:value="1.0.0" />
 ```
-宿主通过 PackageManager 查询已安装应用，并按标识与 Host API 版本筛选。为支持设备上已安装的外部包，Manifest 声明 QUERY_ALL_PACKAGES；若通过 Google Play 分发，需另行核对该权限的 Play 政策。
+宿主通过 ExternalModuleRegistry 统一扫描并注册模块。模块 ID 必须与 APK 的真实 applicationId/packageName 完全一致；模块必须声明标识、名称、版本和 Host API 版本，并通过 PackageManager.checkSignatures 验证其签名身份与宿主一致。任何一项不符合都不会进入已注册模块列表。注册详情展示当前 APK 签名证书 SHA-256。官方宿主与模块必须使用同一签名身份；调试签名和正式发布签名不可混用。为支持设备上已安装的外部包，Manifest 声明 QUERY_ALL_PACKAGES；若通过 Google Play 分发，需另行核对该权限的 Play 政策。
 
 
 ## 第三阶段：模块管理中心完善
