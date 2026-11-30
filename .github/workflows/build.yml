@@ -69,21 +69,31 @@ jobs:
           path: main-release
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish APK and update the single checksum file
+      - name: Publish APK, retain latest ten, and update checksum
         run: |
           mkdir -p main-release/release
           RELEASE_NAME="ModularCore-build-${GITHUB_RUN_NUMBER}.apk"
 
           cp "$APK" "main-release/release/$RELEASE_NAME"
-          (
-            cd main-release/release
-            sha256sum "$RELEASE_NAME" > SHA256SUMS.txt
+
+          cd main-release/release
+          mapfile -t APK_FILES < <(
+            find . -maxdepth 1 -type f -name 'ModularCore-build-*.apk' -printf '%f\n' |
+            sort -t- -k3,3n
           )
 
-          cd main-release
+          while [ "${#APK_FILES[@]}" -gt 10 ]; do
+            OLDEST="${APK_FILES[0]}"
+            rm -f "$OLDEST"
+            APK_FILES=("${APK_FILES[@]:1}")
+          done
+
+          sha256sum "$RELEASE_NAME" > SHA256SUMS.txt
+
+          cd ../..
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "release/$RELEASE_NAME" "release/SHA256SUMS.txt"
+          git add -A release/
 
           if git diff --cached --quiet; then
             echo "No release changes to publish"
