@@ -52,9 +52,9 @@ project/
 
 - ModularCore 宿主 APK 与所有外部模块 APK 统一使用同一套 Android 发布签名密钥（同一签名证书/证书指纹、同一 keystore 与签名身份）。
 - 宿主和模块的正式发布、更新包必须保持该签名身份一致。
-- GitHub Actions 的正式签名流程应从 GitHub Actions Secrets 安全读取 keystore、密钥别名及密码；禁止将 keystore、私钥或密码提交到 Git 仓库、源码、日志或构建产物中。
+- GitHub Actions 从 Repository Secrets 读取 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`，并在临时 runner 目录还原 keystore；禁止将 keystore、私钥或密码提交到 Git 仓库、源码、日志或构建产物中。
 - 签名密钥必须长期稳定保存。更换密钥会影响已安装宿主和模块的更新兼容性；实施密钥轮换前必须设计并验证 Android 支持的签名轮换方案。
-- 当前测试工作流使用 `assembleDebug` 并仅上传 Actions Artifact，不会写入 `main/release/`。模块 APK 的 SHA-256 仅用于包完整性校验；信任身份由宿主在安装前核对 APK 的真实签名证书，并与宿主自身证书比较。
+- 当前测试工作流使用 `assembleDebug` 并仅上传 Actions Artifact，不会写入 `main/release/`。当四项签名 Secrets 已配置时，Debug APK 也会使用统一发布密钥；未配置时会回退到临时 Debug 签名，并明确警告，不能用于设备端模块签名验收。模块 APK 的 SHA-256 仅用于包完整性校验；信任身份由宿主在安装前核对 APK 的真实签名证书，并与宿主自身证书比较。
 - APK 文件的 SHA-256 是每个 APK 文件内容的摘要，宿主 APK 与模块 APK 的摘要各自独立，不能因为共用签名密钥而混为同一个值。
 
 ## 第四阶段进度

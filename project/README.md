@@ -88,7 +88,9 @@ class SampleModuleService : ModuleService() {
 - `ExternalModuleConnection` 检查已安装模块的身份、签名、服务唯一性、导出状态和权限。
 - 连接必须完成模块 ID 与 Host API 握手。
 - 支持握手超时、Binder death、断线回调及 Ping/Pong。
-- 尚未接入真实模块 APK；尚未在 Android 设备上完成端到端通信验收。
+- 宿主模块卡片已加入“通信测试”入口：握手成功后执行 Ping/Pong，5 秒无响应则报告超时。
+- 独立测试模块位于 `module/ipc-test` 分支，提供受 signature 级权限保护的 IPC Service。
+- 当前已通过宿主和测试模块的 GitHub Actions 编译；仍需统一签名 Secrets 和真实设备安装/通信验收。
 
 ### 尚待实现
 
@@ -103,5 +105,5 @@ class SampleModuleService : ModuleService() {
 - 当前开发分支为 `测试`，验收前不合并 `main`。
 - `main` 仅保存核心框架；业务模块独立存放于各自的 `module/<module-id>` 分支。
 - 测试构建只上传 GitHub Actions Artifact，不写入 `main/release/`。
-- 正式发布前，宿主和模块使用 GitHub Secrets 中的同一发布 keystore；不得将 keystore、私钥或密码提交到仓库。
+- 宿主与所有模块的测试/正式构建统一从 GitHub Repository Secrets 读取 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`；不得将 keystore、私钥或密码提交到仓库。
 - 正式发布 APK 放入 `main/release/`，仅保留最近十个版本；旧版归档到 `old应用/release/`。唯一校验文件为 `main/release/SHA256SUMS.txt`。
