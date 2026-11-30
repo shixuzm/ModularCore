@@ -295,6 +295,9 @@ class MainActivity : ComponentActivity(), IModuleContext {
         val manifestFile = File(dir, "module.json")
         val apkFile = File(dir, "module.apk")
         require(manifestFile.isFile && apkFile.isFile) { "插件文件不完整" }
+        // Android 14+ rejects dynamically loaded DEX/APK files that remain writable.
+        // Seal the verified APK before passing it to DexClassLoader.
+        check(apkFile.setReadOnly()) { "无法将插件 APK 设置为只读文件" }
         val json = JSONObject(manifestFile.readText(Charsets.UTF_8))
         val descriptor = ModuleDescriptor(
             json.getString("id"), json.getString("version"),
