@@ -58,6 +58,18 @@ project/
 - APK 文件的 SHA-256 是每个 APK 文件内容的摘要，宿主 APK 与模块 APK 的摘要仍然各自独立，不能因为共用签名密钥而混为同一个值。
 - 后续模块信任验证应逐步以可信签名证书指纹为核心，并结合模块包名/身份及清单校验；不能只相信模块压缩包自报的哈希值。迁移前不得擅自删除或混淆现有宿主 APK 与模块 APK 的 SHA-256 约定。
 
+## 第四阶段开发进度
+
+### 第一步：模块身份注册
+
+- 使用 `ExternalModuleRegistry` 统一发现和验证已安装的外部模块。
+- 模块 ID 必须与 APK 的真实包名/applicationId 完全一致。
+- 必须声明 ModularCore 标识、模块 ID、名称、版本及 Host API 版本。
+- Host API 版本必须与宿主兼容。
+- 使用 Android `PackageManager.checkSignatures` 验证模块与宿主的签名身份一致；不匹配的模块不得进入已注册列表。
+- 注册详情记录并展示模块 APK 当前签名证书的 SHA-256 指纹。
+- 当前完成的是身份验证与发现注册基础；持久化注册记录、IPC 通信和宿主内 UI 承载仍属于后续步骤。
+
 ## 构建产物存放规则
 
 - 后续由 GitHub Actions 成功构建生成的 Android 应用 APK，必须直接提交并保存到仓库 `main` 分支根目录下的 `release/` 文件夹中。
