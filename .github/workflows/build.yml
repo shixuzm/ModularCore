@@ -1,67 +1,67 @@
 name: Build ModularCore Step 3 APK
 
 on:
-push:
-workflow_dispatch:
+  push:
+  workflow_dispatch:
 
 permissions:
-contents: read
+  contents: read
 
 jobs:
-build:
-runs-on: ubuntu-latest
+  build:
+    runs-on: ubuntu-latest
 
-steps:
-  - name: Checkout
-    uses: actions/checkout@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-  - name: Setup Java
-    uses: actions/setup-java@v4
-    with:
-      distribution: temurin
-      java-version: '17'
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-  - name: Setup Android SDK
-    uses: android-actions/setup-android@v3
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-  - name: Install SDK packages
-    run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-  - name: Setup Gradle
-    uses: gradle/actions/setup-gradle@v4
-    with:
-      gradle-version: '8.9'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-  - name: Extract Step 3 project
-    run: |
-      unzip -q ModularCore-Step3-Module-Center.zip -d step3
-      PROJECT_DIR=$(find step3 -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1 | xargs dirname)
-      if [ -z "$PROJECT_DIR" ]; then
-        echo "Gradle project not found"
-        exit 1
-      fi
-      echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-      echo "Project directory: $PROJECT_DIR"
+      - name: Extract Step 3 project
+        run: |
+          unzip -q ModularCore-Step3-Module-Center.zip -d step3
+          PROJECT_DIR=$(find step3 -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1 | xargs dirname)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Gradle project not found"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project directory: $PROJECT_DIR"
 
-  - name: Fix LayoutParams reference
-    run: |
-      FILE=$(find "$PROJECT_DIR" -name MainActivity.kt | head -n 1)
-      echo "Checking: $FILE"
-      sed -n '65,85p' "$FILE"
+      - name: Inspect Kotlin source
+        run: |
+          FILE=$(find "$PROJECT_DIR" -name MainActivity.kt | head -n 1)
+          echo "Checking: $FILE"
+          nl -ba "$FILE" | sed -n '68,84p'
 
-  - name: Build Step 3 APK
-    run: gradle -p "$PROJECT_DIR" assembleDebug
+      - name: Build Step 3 APK
+        run: gradle -p "$PROJECT_DIR" assembleDebug
 
-  - name: Calculate APK SHA-256
-    run: |
-      APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)
-      test -n "$APK"
-      sha256sum "$APK" | tee "$PROJECT_DIR/SHA256SUMS.txt"
+      - name: Calculate APK SHA-256
+        run: |
+          APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)
+          test -n "$APK"
+          sha256sum "$APK" | tee "$PROJECT_DIR/SHA256SUMS.txt"
 
-  - name: Upload Step 3 APK
-    uses: actions/upload-artifact@v4
-    with:
-      name: ModularCore-Step3-APK
-      path: |
-        ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
-        ${{ env.PROJECT_DIR }}/SHA256SUMS.txt
+      - name: Upload Step 3 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ModularCore-Step3-APK
+          path: |
+            ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
+            ${{ env.PROJECT_DIR }}/SHA256SUMS.txt
