@@ -31,14 +31,10 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
-          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" \
-            -type f -name sdkmanager | head -n 1)
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)
           test -n "$SDKMANAGER"
-          yes | "$SDKMANAGER" \
-            --sdk_root="$SDK_ROOT" --licenses
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -46,13 +42,20 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract project
-        run: unzip -q ModularCore-Step1-Core-API.zip
+        run: unzip -q ModularCore-Step2-Module-Center.zip
 
       - name: Build APK
-        run: gradle -p ModularCore-Step1 assembleDebug
+        run: gradle -p ModularCore-Step2 assembleDebug
+
+      - name: Calculate APK SHA-256
+        run: |
+          cd ModularCore-Step2/app/build/outputs/apk/debug
+          sha256sum app-debug.apk | tee SHA256SUMS.txt
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ModularCore-APK
-          path: ModularCore-Step1/app/build/outputs/apk/debug/*.apk
+          name: ModularCore-Step2-APK
+          path: |
+            ModularCore-Step2/app/build/outputs/apk/debug/*.apk
+            ModularCore-Step2/app/build/outputs/apk/debug/SHA256SUMS.txt
