@@ -1,6 +1,9 @@
 name: Build ModularCore APK (Test)
 
 on:
+  push:
+    branches:
+      - 测试
   workflow_dispatch:
 
 permissions:

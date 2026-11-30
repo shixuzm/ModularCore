@@ -29,7 +29,7 @@
 C7BF034391E18EF447E6AA1E507F17FA87AB7D73CA746A9E6185DFAC05DAB316  module.apk
 ```
 
-注意：目前模块 APK 使用项目指定的固定 SHA-256 白名单值。只有 APK 的实际字节哈希与该值完全一致才会通过。压缩包内的 `checksums.sha256` 不能单独建立信任，宿主内置白名单才是本阶段的信任锚。若未来要支持多个模块，应扩展为由可信签名密钥验证的模块清单/签名机制，而不是信任包内自报哈希。
+完整性与信任身份分开验证：`module.json` 的 `apkSha256` 和 `checksums.sha256` 都必须与 `module.apk` 的实际 SHA-256 一致，用于发现文件损坏或清单不匹配；它们不再作为信任根。宿主在安装前读取 APK 的真实 Android 包信息，验证 applicationId、模块 Manifest 身份、版本及 Host API，并比较模块 APK 的真实签名证书 SHA-256 与宿主自身签名证书。安装后 `ExternalModuleRegistry` 再使用 `PackageManager.checkSignatures` 复核。官方模块必须使用与宿主相同的签名证书；统一发布 keystore 配置完成前，Debug 构建不保证能够通过签名验证。
 
 校验通过后应用调用 Android 安装器。安装/更新仍由 Android 系统确认；应用不会静默安装，也不会从 ZIP 动态执行代码。
 
