@@ -3,10 +3,10 @@
 ## 模块化边界
 
 - `app`：宿主应用，只提供模块导入、验证、管理和通用承载入口。
-- `module-api`：宿主与模块共享的公共 API。
-- `module-runtime`：模块生命周期、外部模块发现和注册运行时。
+- `module-api`：宿主与模块共享的公共 API、IPC 消息协议及模块 Service 基类。
+- `module-runtime`：模块生命周期、外部模块发现/注册和 IPC 连接管理。
 - 具体业务功能必须作为独立外部模块安装，不得内置到宿主核心。
-- 外部 APK 不会被宿主直接动态加载；跨 APK 调用应通过受控 Service/Binder IPC 实现。
+- 外部 APK 不会被宿主直接动态加载；跨 APK 调用通过受控 Messenger/Binder IPC 实现。
 
 ## .mcpkg 分发格式
 
@@ -32,7 +32,42 @@
 <meta-data android:name="dev.modularcore.MODULE_VERSION" android:value="1.0.0" />
 ```
 
-模块 ID 必须与 APK 的真实 packageName 完全一致。宿主使用 `PackageManager.checkSignatures` 再次确认模块与宿主签名一致。
+模块 ID 必须与 APK 的真实 packageName 完全一致。宿主使用 Android 系统签名比较 API 验证模块与宿主使用相同签名身份。
+
+## 外部模块 IPC Service 声明
+
+模块需提供一个继承 `dev.modularcore.api.ModuleService` 的 Service，并在模块 Manifest 中显式导出、受宿主的 signature 级权限保护：
+
+```xml
+<service
+    android:name=".ipc.SampleModuleService"
+    android:exported="true"
+    android:permission="dev.modularcore.app.permission.BIND_MODULE">
+    <intent-filter>
+        <action android:name="dev.modularcore.action.BIND_MODULE" />
+    </intent-filter>
+</service>
+```
+
+Service 实现示例：
+
+```kotlin
+class SampleModuleService : ModuleService() {
+    override val moduleId: String = "dev.example.sample"
+}
+```
+
+必须满足：
+
+- 模块 APK 与宿主 APK 使用同一签名证书。
+- Service 的唯一匹配 action 为 `dev.modularcore.action.BIND_MODULE`。
+- Service 必须设置 `android:exported="true"`。
+- Service 必须设置 `android:permission="dev.modularcore.app.permission.BIND_MODULE"`。
+- `moduleId` 必须与 APK packageName 完全一致。
+- 宿主会在绑定前重新验证模块签名，并核对服务导出状态和权限声明；绑定后执行模块 ID、Host API 握手。
+- 不符合以上条件的模块不会建立 IPC 连接。
+
+当前协议已实现 HELLO 握手、PING/PONG、握手超时、Binder 进程死亡监听和断线回调。消息处理应保持轻量；耗时工作由模块自行切换到工作线程。不要在 Service 主线程执行阻塞 I/O。
 
 ## 第四阶段进度
 
@@ -44,14 +79,23 @@
 - 使用应用私有 SharedPreferences 保存首次注册时间、最近发现时间和签名指纹。
 - 每次扫描都重新验证真实安装包；持久化记录不是信任凭据，不能绕过实时验证。
 - 成功扫描后清除已卸载或不再符合验证条件的陈旧注册记录。
-- 签名指纹变化时重新计算首次注册时间，避免把不同签名身份当作同一注册连续性。
+
+### 已实现：跨 APK IPC 基础层（待设备验收）
+
+- `ModuleIpcProtocol` 定义 Messenger/Binder 消息协议。
+- `ModuleService` 提供外部模块服务端基类。
+- 宿主使用 signature 级权限保护模块服务入口。
+- `ExternalModuleConnection` 检查已安装模块的身份、签名、服务唯一性、导出状态和权限。
+- 连接必须完成模块 ID 与 Host API 握手。
+- 支持握手超时、Binder death、断线回调及 Ping/Pong。
+- 尚未接入真实模块 APK；尚未在 Android 设备上完成端到端通信验收。
 
 ### 尚待实现
 
-1. 跨 APK Service/Binder IPC 与连接状态管理。
+1. IPC 请求/响应和模块生命周期远程调用。
 2. 模块 UI 描述协议和宿主统一渲染入口。
 3. 模块卸载后及时清理注册记录、模块缓存和宿主共享数据。
-4. 模块版本更新、进程异常退出、服务断连和权限边界处理。
+4. 模块版本更新、异常退出、重连和权限边界的完整测试。
 5. 完整项目审查、构建及设备端功能验收。
 
 ## 构建与分支规则

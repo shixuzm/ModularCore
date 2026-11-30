@@ -7,8 +7,8 @@ ModularCore 是一个面向 Android 的模块化宿主框架。当前仓库直�
 ```text
 project/
 ├── app/             # 宿主应用与通用模块管理界面
-├── module-api/      # 模块公共 API
-├── module-runtime/  # 模块生命周期运行时与外部模块注册
+├── module-api/      # 模块公共 API 与 IPC 协议
+├── module-runtime/  # 模块生命周期、外部模块注册及 IPC 连接
 ├── build.gradle.kts
 └── settings.gradle.kts
 ```
@@ -57,9 +57,9 @@ project/
 - 当前测试工作流使用 `assembleDebug` 并仅上传 Actions Artifact，不会写入 `main/release/`。模块 APK 的 SHA-256 仅用于包完整性校验；信任身份由宿主在安装前核对 APK 的真实签名证书，并与宿主自身证书比较。
 - APK 文件的 SHA-256 是每个 APK 文件内容的摘要，宿主 APK 与模块 APK 的摘要各自独立，不能因为共用签名密钥而混为同一个值。
 
-## 第四阶段开发进度
+## 第四阶段进度
 
-### 第一步：模块身份注册与持久化（本次完善）
+### 第一步：模块身份注册与持久化
 
 - 使用 `ExternalModuleRegistry` 统一发现和验证已安装的外部模块。
 - 模块 ID 必须与 APK 的真实包名/applicationId 完全一致。
@@ -70,11 +70,20 @@ project/
 - 使用应用私有 SharedPreferences 持久化已验证模块的首次注册时间、最近发现时间和签名指纹。
 - 每次扫描仍重新验证设备上真实安装的 APK、Manifest、Host API 和签名；本地记录不是信任凭据，不能单独使模块通过验证。
 - 扫描成功后清除已卸载或已不再符合验证条件的陈旧注册记录。
-- 签名指纹变化时重置首次注册时间，避免把更换签名身份的包视为原有注册连续性。
+
+### 第二步：跨 APK IPC 通信（基础层）
+
+- `module-api` 定义稳定的 Messenger/Binder 消息编号、动作、权限名及数据键。
+- 外部模块通过继承 `ModuleService` 提供 IPC 服务端；服务端只处理主线程上的轻量消息。
+- 宿主声明 signature 级权限 `dev.modularcore.app.permission.BIND_MODULE`；模块服务必须使用该权限保护导出 Service。
+- 宿主连接前重新验证模块安装状态和签名，并检查服务唯一性、导出状态及权限声明。
+- 连接建立后必须完成模块 ID 与 Host API 版本握手，握手超时或身份不符时立即断开。
+- 当前实现提供连接状态、Binder death 监听、断线回调及 Ping/Pong 心跳基础。
+- 本步骤尚未接入模块 UI，也尚未完成真实设备双 APK 通信验收。
 
 ### 后续步骤
 
-- 跨 APK Service/Binder IPC。
+- 完善 IPC 请求/响应及模块生命周期远程调用。
 - 模块 UI 描述协议及宿主统一渲染入口。
 - 卸载后的注册记录、模块缓存和宿主共享数据清理。
 - 完整项目审查、构建和设备端功能验收。

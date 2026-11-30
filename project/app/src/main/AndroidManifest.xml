@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <permission
+        android:name="dev.modularcore.app.permission.BIND_MODULE"
+        android:protectionLevel="signature" />
+
     <application
         android:allowBackup="false"
         android:label="ModularCore"
