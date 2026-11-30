@@ -1,10 +1,8 @@
 package dev.modularcore.app
 
 import android.app.AlertDialog
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -173,7 +171,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
         if (statusMessage.isNotBlank()) content.addView(addText(statusMessage, 13f))
         content.addView(addText("框架版本：0.5.0", 14f))
         content.addView(addText("Host API：${ModuleApi.VERSION}", 14f))
-        content.addView(addText("插件由宿主校验并加载，不会注册为 Android 独立应用。", 13f))
+        content.addView(addText("插件由宿主进行格式、完整性与接口校验，不会注册为 Android 独立应用。", 13f))
     }
 
     private fun importPackage(uri: Uri) {
@@ -260,7 +258,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
     }
 
     private fun validatePluginApk(apk: File, descriptor: ModuleDescriptor) {
-        val flags = PackageManager.GET_META_DATA or signingFlags()
+        val flags = PackageManager.GET_META_DATA
         val info = if (Build.VERSION.SDK_INT >= 33) {
             packageManager.getPackageArchiveInfo(
                 apk.absolutePath, PackageManager.PackageInfoFlags.of(flags.toLong()))
@@ -275,11 +273,6 @@ class MainActivity : ComponentActivity(), IModuleContext {
         require(metadata.getString(META_NAME)?.trim() == descriptor.displayName) { "插件名称不一致" }
         require(metadata.getString(META_VERSION)?.trim() == descriptor.version) { "插件版本不一致" }
         require(metadata.getInt(META_HOST_API, -1) == descriptor.hostApiVersion) { "插件 Host API 不一致" }
-        val hostSigners = signerSha256(packageInfo(packageName))
-        val pluginSigners = signerSha256(info)
-        require(hostSigners.isNotEmpty() && hostSigners == pluginSigners) {
-            "插件签名证书与宿主不一致"
-        }
     }
 
     private fun loadStoredPlugins() {
@@ -381,34 +374,6 @@ class MainActivity : ComponentActivity(), IModuleContext {
     private fun setStatus(message: String) {
         statusMessage = message
         if (currentPage == PAGE_SETTINGS) showPage(PAGE_SETTINGS)
-    }
-
-    private fun packageInfo(targetPackage: String): PackageInfo =
-        if (Build.VERSION.SDK_INT >= 33) {
-            packageManager.getPackageInfo(
-                targetPackage, PackageManager.PackageInfoFlags.of(signingFlags().toLong()))
-        } else {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageInfo(targetPackage, signingFlags())
-        }
-
-    private fun signingFlags(): Int =
-        if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
-        else {
-            @Suppress("DEPRECATION")
-            PackageManager.GET_SIGNATURES
-        }
-
-    private fun signerSha256(info: PackageInfo): Set<String> {
-        val signatures = if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners
-        else {
-            @Suppress("DEPRECATION")
-            info.signatures
-        } ?: emptyArray()
-        return signatures.map { signature ->
-            MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
-                .joinToString("") { "%02X".format(it) }
-        }.toSet()
     }
 
     private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
