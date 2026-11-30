@@ -1,14 +1,13 @@
 package dev.modularcore.runtime
 
+import android.view.View
 import dev.modularcore.api.IModule
 import dev.modularcore.api.IModuleContext
 import dev.modularcore.api.ModuleApi
 
 /**
- * Manages module instances hosted in the current process.
- *
- * External APK processes must be connected through the host IPC layer; this
- * manager deliberately does not load code from another application's APK.
+ * Manages plugin instances executing inside the host process.
+ * Registration and lifecycle transitions are serialized by the host UI thread.
  */
 class ModuleManager(private val context: IModuleContext) {
     private val modules = linkedMapOf<String, IModule>()
@@ -17,12 +16,11 @@ class ModuleManager(private val context: IModuleContext) {
     fun register(module: IModule) {
         val descriptor = module.descriptor
         val id = descriptor.id
-        require(id.isNotBlank()) { "Module id cannot be blank" }
+        require(id.matches(MODULE_ID_PATTERN)) { "Invalid module id" }
         require(descriptor.hostApiVersion == ModuleApi.VERSION) {
             "Incompatible host API version"
         }
         require(id !in modules) { "Module already registered: $id" }
-
         modules[id] = module
         states[id] = ModuleState.REGISTERED
     }
@@ -32,6 +30,14 @@ class ModuleManager(private val context: IModuleContext) {
         checkState(id, ModuleState.REGISTERED)
         module.onCreate(context)
         states[id] = ModuleState.CREATED
+    }
+
+    fun createView(id: String): View {
+        val state = states[id]
+        check(state == ModuleState.CREATED || state == ModuleState.STOPPED) {
+            "Cannot create view for module '$id' from state $state"
+        }
+        return requireModule(id).createView()
     }
 
     fun start(id: String) {
@@ -58,9 +64,7 @@ class ModuleManager(private val context: IModuleContext) {
             state == ModuleState.REGISTERED ||
                 state == ModuleState.CREATED ||
                 state == ModuleState.STOPPED
-        ) {
-            "Cannot destroy module '$id' from state $state; stop it first if it is running"
-        }
+        ) { "Cannot destroy module '$id' from state $state; stop it first if it is running" }
         module.onDestroy()
         states[id] = ModuleState.DESTROYED
     }
@@ -75,8 +79,8 @@ class ModuleManager(private val context: IModuleContext) {
         states.remove(id)
     }
 
+    fun moduleOf(id: String): IModule = requireModule(id)
     fun stateOf(id: String): ModuleState? = states[id]
-
     fun registeredIds(): Set<String> = modules.keys.toSet()
 
     private fun requireModule(id: String): IModule =
@@ -87,5 +91,9 @@ class ModuleManager(private val context: IModuleContext) {
         check(actual == expected) {
             "Invalid module state for '$id': expected $expected, actual $actual"
         }
+    }
+
+    companion object {
+        private val MODULE_ID_PATTERN = Regex("[A-Za-z0-9_.-]{3,160}")
     }
 }

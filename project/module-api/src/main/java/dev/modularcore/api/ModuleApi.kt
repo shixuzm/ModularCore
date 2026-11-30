@@ -1,5 +1,6 @@
 package dev.modularcore.api
 
 object ModuleApi {
-    const val VERSION = 1
+    /** Version 2 introduces in-process plugin UI and Context contracts. */
+    const val VERSION = 2
 }
