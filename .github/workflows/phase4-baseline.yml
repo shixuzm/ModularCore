@@ -4,7 +4,14 @@ on:
   push:
     branches:
       - phase4
+    paths:
+      - "ModularCore-Step3-Module-Center.zip"
+      - ".github/workflows/phase4-baseline.yml"
   workflow_dispatch:
+
+concurrency:
+  group: modularcore-phase4-baseline
+  cancel-in-progress: true
 
 permissions:
   contents: write
