@@ -33,6 +33,20 @@ abstract class ModuleService : Service() {
         override fun handleMessage(message: Message) {
             when (message.what) {
                 ModuleIpcProtocol.MESSAGE_HELLO -> {
+                    val requestedModuleId = message.data.getString(ModuleIpcProtocol.KEY_MODULE_ID)
+                    val requestedHostApi = message.data.getInt(
+                        ModuleIpcProtocol.KEY_HOST_API_VERSION,
+                        -1
+                    )
+                    if (requestedModuleId != moduleId || requestedHostApi != ModuleApi.VERSION) {
+                        reply(message, ModuleIpcProtocol.MESSAGE_ERROR) {
+                            putString(
+                                ModuleIpcProtocol.KEY_ERROR_MESSAGE,
+                                "Host identity or API version is incompatible"
+                            )
+                        }
+                        return
+                    }
                     reply(message, ModuleIpcProtocol.MESSAGE_HELLO_RESPONSE) {
                         putString(ModuleIpcProtocol.KEY_MODULE_ID, moduleId)
                         putInt(

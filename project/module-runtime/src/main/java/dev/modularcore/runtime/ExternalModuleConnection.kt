@@ -52,6 +52,11 @@ class ExternalModuleConnection(
             fail("Module IPC handshake timed out")
         }
     }
+    private val pingTimeout = Runnable {
+        if (state == State.CONNECTED) {
+            listener.onError("Module did not reply to the Ping request")
+        }
+    }
 
     private val deathRecipient = IBinder.DeathRecipient {
         mainHandler.post { handleDisconnect("Module process died") }
@@ -145,12 +150,16 @@ class ExternalModuleConnection(
             listener.onError("Module is not connected")
             return false
         }
-        return send(ModuleIpcProtocol.MESSAGE_PING)
+        mainHandler.removeCallbacks(pingTimeout)
+        val sent = send(ModuleIpcProtocol.MESSAGE_PING)
+        if (sent) mainHandler.postDelayed(pingTimeout, 5_000L)
+        return sent
     }
 
     fun close() {
         checkMainThread()
         mainHandler.removeCallbacks(timeout)
+        mainHandler.removeCallbacks(pingTimeout)
         unlinkDeathRecipient()
         remote = null
         if (bound) {
@@ -196,6 +205,7 @@ class ExternalModuleConnection(
         }
 
         if (state == State.CONNECTED && message.what == ModuleIpcProtocol.MESSAGE_PONG) {
+            mainHandler.removeCallbacks(pingTimeout)
             listener.onPong()
             return
         }
@@ -228,6 +238,7 @@ class ExternalModuleConnection(
 
     private fun fail(message: String) {
         mainHandler.removeCallbacks(timeout)
+        mainHandler.removeCallbacks(pingTimeout)
         unlinkDeathRecipient()
         remote = null
         if (bound) {

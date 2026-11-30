@@ -20,6 +20,7 @@ import androidx.core.content.FileProvider
 import dev.modularcore.api.IModuleContext
 import dev.modularcore.api.ModuleApi
 import dev.modularcore.runtime.ExternalModuleRegistry
+import dev.modularcore.runtime.ExternalModuleConnection
 import dev.modularcore.runtime.ModuleManager
 import dev.modularcore.runtime.RegisteredModule
 import org.json.JSONObject
@@ -154,6 +155,11 @@ class MainActivity : ComponentActivity(), IModuleContext {
                     isAllCaps = false
                     setOnClickListener { showModuleDetails(app) }
                 }
+                val ipcButton = Button(this).apply {
+                    text = "通信测试"
+                    isAllCaps = false
+                    setOnClickListener { testModuleIpc(app) }
+                }
                 val launchButton = Button(this).apply {
                     text = "打开"
                     isAllCaps = false
@@ -170,6 +176,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
                     setOnClickListener { confirmUninstall(app.packageName, name) }
                 }
                 actions.addView(detailButton)
+                actions.addView(ipcButton)
                 actions.addView(launchButton)
                 actions.addView(uninstallButton)
                 card.addView(actions, matchWrap())
@@ -213,6 +220,51 @@ class MainActivity : ComponentActivity(), IModuleContext {
                     setStatus("无法打开系统卸载界面：${e.message ?: "未知错误"}")
                 }
             }
+            .show()
+    }
+
+    private fun testModuleIpc(module: RegisteredModule) {
+        lateinit var connection: ExternalModuleConnection
+        connection = ExternalModuleConnection(
+            context = this,
+            module = module,
+            registry = moduleRegistry,
+            listener = object : ExternalModuleConnection.Listener {
+                override fun onConnected() {
+                    if (!connection.ping()) {
+                        showIpcResult("通信测试失败", "已连接，但无法发送 Ping 请求。")
+                    }
+                }
+
+                override fun onDisconnected(reason: String?) {
+                    connection.close()
+                    showIpcResult("模块连接中断", reason ?: "模块服务已断开。")
+                }
+
+                override fun onPong() {
+                    connection.close()
+                    showIpcResult(
+                        "通信测试成功",
+                        "模块身份握手通过，Ping/Pong 往返成功。\n\n模块：${module.displayName}\nHost API：${module.hostApiVersion}"
+                    )
+                }
+
+                override fun onError(message: String) {
+                    connection.close()
+                    showIpcResult("通信测试失败", message)
+                }
+            }
+        )
+        if (!connection.connect()) {
+            connection.close()
+        }
+    }
+
+    private fun showIpcResult(title: String, message: String) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("确定", null)
             .show()
     }
 
