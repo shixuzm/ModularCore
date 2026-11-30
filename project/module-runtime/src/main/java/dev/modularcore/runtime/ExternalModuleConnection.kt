@@ -252,6 +252,7 @@ class ExternalModuleConnection(
     private fun handleDisconnect(reason: String) {
         if (state == State.CLOSED || state == State.IDLE) return
         mainHandler.removeCallbacks(timeout)
+        mainHandler.removeCallbacks(pingTimeout)
         unlinkDeathRecipient()
         remote = null
         if (bound) {

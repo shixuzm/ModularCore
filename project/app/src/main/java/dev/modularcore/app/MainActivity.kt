@@ -231,9 +231,7 @@ class MainActivity : ComponentActivity(), IModuleContext {
             registry = moduleRegistry,
             listener = object : ExternalModuleConnection.Listener {
                 override fun onConnected() {
-                    if (!connection.ping()) {
-                        showIpcResult("通信测试失败", "已连接，但无法发送 Ping 请求。")
-                    }
+                    connection.ping()
                 }
 
                 override fun onDisconnected(reason: String?) {
