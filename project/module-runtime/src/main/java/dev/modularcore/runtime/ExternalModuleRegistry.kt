@@ -81,12 +81,17 @@ class ExternalModuleRegistry(context: Context) {
         require(version.isNotBlank()) { "Module version is missing" }
         require(hostApiVersion == ModuleApi.VERSION) { "Incompatible Host API version" }
 
+        val packageInfo = packageInfoWithSigning(packageName)
+        require(version == packageInfo.versionName) {
+            "Module version does not match APK versionName"
+        }
+
         val signatureResult = packageManager.checkSignatures(appContext.packageName, packageName)
         require(signatureResult == PackageManager.SIGNATURE_MATCH) {
             "Module signing identity does not match ModularCore"
         }
 
-        val signerSha256 = signerSha256(packageName)
+        val signerSha256 = signerSha256(packageInfo)
         require(signerSha256.isNotBlank()) { "Module signing certificate is unavailable" }
         val registration = registrationStore.record(moduleId, signerSha256)
 
@@ -114,8 +119,7 @@ class ExternalModuleRegistry(context: Context) {
         }
     }
 
-    private fun signerSha256(packageName: String): String {
-        val packageInfo = packageInfoWithSigning(packageName)
+    private fun signerSha256(packageInfo: PackageInfo): String {
         val signatures = if (Build.VERSION.SDK_INT >= 28) {
             packageInfo.signingInfo?.apkContentsSigners
         } else {
