@@ -51,7 +51,6 @@ jobs:
           gradle -p "$PROJECT_DIR" assembleDebug
 
       - name: Locate APK and calculate SHA-256
-        id: apk
         run: |
           APK=$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)
 
@@ -70,24 +69,21 @@ jobs:
           path: main-release
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish APK and checksum to main/release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish APK and update the single checksum file
         run: |
           mkdir -p main-release/release
           RELEASE_NAME="ModularCore-build-${GITHUB_RUN_NUMBER}.apk"
-          CHECKSUM_NAME="${RELEASE_NAME}.sha256"
 
           cp "$APK" "main-release/release/$RELEASE_NAME"
           (
             cd main-release/release
-            sha256sum "$RELEASE_NAME" > "$CHECKSUM_NAME"
+            sha256sum "$RELEASE_NAME" > SHA256SUMS.txt
           )
 
           cd main-release
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "release/$RELEASE_NAME" "release/$CHECKSUM_NAME"
+          git add "release/$RELEASE_NAME" "release/SHA256SUMS.txt"
 
           if git diff --cached --quiet; then
             echo "No release changes to publish"
