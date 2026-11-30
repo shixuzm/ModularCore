@@ -41,46 +41,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract Step 3 project
+      - name: Verify expanded source project
         run: |
-          unzip -q ModularCore-Step3-Module-Center.zip -d step3
-
-          PROJECT_DIR=$(find step3 -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1 | xargs dirname)
-
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Gradle project not found"
-            find step3 -maxdepth 4 -type f
-            exit 1
-          fi
-
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project directory: $PROJECT_DIR"
-
-      - name: Inspect Kotlin source
-        run: |
-          FILE=$(find "$PROJECT_DIR" -name MainActivity.kt -type f | head -n 1)
-
-          if [ -z "$FILE" ]; then
-            echo "ERROR: MainActivity.kt not found"
-            exit 1
-          fi
-
-          echo "Source file: $FILE"
-          nl -ba "$FILE" | sed -n '68,84p'
-
-      - name: Fix Kotlin LayoutParams reference
-        run: |
-          FILE=$(find "$PROJECT_DIR" -name MainActivity.kt -type f | head -n 1)
-
-          sed -i 's/ScrollView\.LayoutParams(/ViewGroup.LayoutParams(/g' "$FILE"
-
-          if grep -q 'ScrollView\.LayoutParams' "$FILE"; then
-            echo "ERROR: LayoutParams fix failed"
-            exit 1
-          fi
-
-          echo "LayoutParams reference fixed"
-          nl -ba "$FILE" | sed -n '74,80p'
+          test -f project/settings.gradle.kts
+          echo "PROJECT_DIR=project" >> "$GITHUB_ENV"
+          echo "Building expanded source from project/"
 
       - name: Build Step 3 APK
         run: |
