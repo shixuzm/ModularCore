@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${ANDROID_KEYSTORE_BASE64}" || -z "${ANDROID_KEYSTORE_PASSWORD}" || -z "${ANDROID_KEY_ALIAS}" || -z "${ANDROID_KEY_PASSWORD}" ]]; then
-            echo "::warning::Shared signing secrets are not configured; this APK will use temporary debug signing and cannot pass ModularCore's same-certificate verification."
+            echo "::warning::Shared signing secrets are not configured; this APK will use temporary debug signing."
             exit 0
           fi
           KEYSTORE="$RUNNER_TEMP/modularcore-release.jks"
@@ -84,12 +84,15 @@ jobs:
           echo "APK=$APK" >> "$GITHUB_ENV"
           sha256sum "$APK" | tee "$PROJECT_DIR/SHA256SUMS.txt"
 
-      - name: Upload test build artifact only
-        uses: actions/upload-artifact@v7
+      # GitHub Actions artifacts are always ZIP-wrapped. Publish the APK as a
+      # GitHub Release asset so users can download the raw .apk directly.
+      - name: Publish direct APK download
+        uses: softprops/action-gh-release@v2
         with:
-          name: ModularCore-test-build-${{ github.run_number }}
-          path: |
+          tag_name: test-build-${{ github.run_number }}
+          name: ModularCore test build ${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: false
+          files: |
             ${{ env.APK }}
             ${{ env.PROJECT_DIR }}/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 30
