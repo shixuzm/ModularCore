@@ -52,7 +52,7 @@ jobs:
       - name: Build module APK
         run: gradle -p modules/2048 assembleDebug
 
-      - name: Verify and prepare standalone APK
+      - name: Verify and package MCPKG
         shell: bash
         run: |
           set -euo pipefail
@@ -62,18 +62,45 @@ jobs:
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --print-certs "$APK"
-          OUT="$GITHUB_WORKSPACE/ModularCore-2048-v1.0.0.apk"
-          cp "$APK" "$OUT"
-          sha256sum "$OUT" | awk '{print toupper($1) "  " $2}' > "$GITHUB_WORKSPACE/SHA256SUMS.txt"
-          ls -lh "$OUT" "$GITHUB_WORKSPACE/SHA256SUMS.txt"
-          cat "$GITHUB_WORKSPACE/SHA256SUMS.txt"
 
-      - name: Upload standalone APK and checksum
+          OUT="$RUNNER_TEMP/modularcore-2048"
+          mkdir -p "$OUT"
+          cp "$APK" "$OUT/module.apk"
+          HASH="$(sha256sum "$OUT/module.apk" | awk '{print toupper($1)}')"
+          cat > "$OUT/module.json" <<EOF
+          {
+            "id": "dev.modularcore.module.game2048",
+            "version": "1.0.0",
+            "displayName": "2048 测试小游戏",
+            "hostApiVersion": 1,
+            "apkSha256": "$HASH"
+          }
+          EOF
+          printf '%s  module.apk\n' "$HASH" > "$OUT/checksums.sha256"
+
+          PACKAGE="$GITHUB_WORKSPACE/2048-v1.0.0.mcpkg"
+          (
+            cd "$OUT"
+            zip -X -q "$PACKAGE" module.json module.apk checksums.sha256
+          )
+
+          mapfile -t ENTRIES < <(unzip -Z1 "$PACKAGE")
+          EXPECTED=$'checksums.sha256\nmodule.apk\nmodule.json'
+          ACTUAL="$(printf '%s\n' "${ENTRIES[@]}" | LC_ALL=C sort)"
+          if [[ "$ACTUAL" != "$EXPECTED" || "${#ENTRIES[@]}" -ne 3 ]]; then
+            echo "::error::MCPKG must contain exactly the three required root files."
+            printf '%s\n' "${ENTRIES[@]}"
+            exit 1
+          fi
+          unzip -t "$PACKAGE"
+          echo "MCPKG SHA-256:"
+          sha256sum "$PACKAGE"
+          ls -lh "$PACKAGE"
+
+      - name: Upload MCPKG module
         uses: actions/upload-artifact@v7
         with:
-          name: ModularCore-2048-APK
-          path: |
-            ModularCore-2048-v1.0.0.apk
-            SHA256SUMS.txt
+          name: ModularCore-2048-MCPKG
+          path: 2048-v1.0.0.mcpkg
           if-no-files-found: error
           retention-days: 30
