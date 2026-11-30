@@ -46,13 +46,13 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract project
-        run: unzip -q ModularCore-Android-Starter.zip
+        run: unzip -q ModularCore-Step1-Core-API.zip
 
       - name: Build APK
-        run: gradle -p ModularCore assembleDebug
+        run: gradle -p ModularCore-Step1 assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ModularCore-APK
-          path: ModularCore/app/build/outputs/apk/debug/*.apk
+          path: ModularCore-Step1/app/build/outputs/apk/debug/*.apk
