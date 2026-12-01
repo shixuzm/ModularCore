@@ -63,7 +63,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "9.8.2"
+          gradle-version: "9.7.0"
 
       - name: Verify expanded source project
         run: |
@@ -74,7 +74,7 @@ jobs:
       - name: Verify build toolchain
         run: |
           gradle --version
-          test "$(gradle --version | grep 'Gradle ' | head -n 1 | awk '{print $2}')" = "9.8.2"
+          test "$(gradle --version | grep 'Gradle ' | head -n 1 | awk '{print $2}')" = "9.7.0"
 
       - name: Build Android APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
