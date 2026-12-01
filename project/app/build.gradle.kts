@@ -15,7 +15,7 @@ val useSharedSigning = listOf(
 
 android {
     namespace = "dev.modularcore.app"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "dev.modularcore.app"
         minSdk = 26
