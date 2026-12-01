@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "ModularCore"
-include(":app", ":module-api", ":module-runtime")
+include(":app", ":module-api", ":module-runtime", ":converter-template")
