@@ -1,6 +1,6 @@
 # APK + MCAPP 内嵌式导出架构
 
-状态：架构决策记录（实现前置约束）
+状态：架构决策记录 + 独立运行时模板初始实现（完整导出流水线尚未实现）
 适用分支：`测试`
 
 ## 1. 已确认的产品结构
@@ -80,7 +80,15 @@
 
 改造前必须全仓搜索引用并确认无调用方。确认无引用后，按用户要求将旧 IPC 职责迁移/改名为应用导出与安装管理职责；不得继续把“独立模块 IPC 注册”当作导出流程。旧注册器中的宿主/模块签名强制相同逻辑也不得被带入新模块校验规则，模块签名仍仅检测、不强制。
 
-## 8. 实施顺序
+## 8. 当前实现进度
+
+- 已新增 `project/converter-template` 独立 Android application 模块，具备 Launcher Activity。
+- 模板会从 `assets/embedded/module.mcapp` 读取载荷，调用 `EmbeddedModulePackage` 做校验/解包，并通过 `PluginModuleLoader` 在模板自身进程中启动插件入口。
+- 模板向插件提供自身 Context，不调用 ModularCore IPC，也不读取宿主私有目录。
+- 当前尚未实现动态 applicationId/label/icon/permission 生成、插件 APK 资源桥接、APK 二进制清单/资源重写、最终签名与 PackageInstaller 安装流程。因此当前仅为独立运行时原型，不能称为完整导出器。
+- 下一步先验证模板 APK 的 CI 构建，再实现资源访问适配与模板 APK 组装/签名方案。
+
+## 9. 实施顺序
 
 1. 固化 APK + 内嵌 MCAPP 的文件结构、清单字段和版本策略。
 2. 审查构建环境，设计原生转换器 APK 模板及模块适配接口。

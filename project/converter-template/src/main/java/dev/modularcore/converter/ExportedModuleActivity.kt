@@ -74,6 +74,15 @@ class ExportedModuleActivity : Activity(), IModuleContext {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        val id = activeModuleId
+        if (id != null && !started) {
+            runCatching { moduleManager.start(id) }
+                .onSuccess { started = true }
+        }
+    }
+
     override fun onStop() {
         stopModule()
         super.onStop()
