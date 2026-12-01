@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 
 val sharedKeystoreFile = System.getenv("MODULARCORE_KEYSTORE_FILE")
@@ -16,13 +15,18 @@ val useSharedSigning = listOf(
 
 android {
     namespace = "dev.modularcore.app"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "dev.modularcore.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 5
         versionName = "0.5.0"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     signingConfigs {
@@ -51,4 +55,3 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.10.0")
 }
-kotlin { jvmToolchain(17) }

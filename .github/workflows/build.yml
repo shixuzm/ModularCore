@@ -58,18 +58,23 @@ jobs:
         run: yes | sdkmanager --licenses
 
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.14.8"
+          gradle-version: "9.7.0"
 
       - name: Verify expanded source project
         run: |
           test -f project/settings.gradle.kts
           echo "PROJECT_DIR=project" >> "$GITHUB_ENV"
           echo "Building expanded source from project/"
+
+      - name: Verify build toolchain
+        run: |
+          gradle --version
+          test "$(gradle --version | grep 'Gradle ' | head -n 1 | awk '{print $2}')" = "9.7.0"
 
       - name: Build Android APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
