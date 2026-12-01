@@ -87,7 +87,7 @@ jobs:
       # GitHub Actions artifacts are always ZIP-wrapped. Publish the APK as a
       # GitHub Release asset so users can download the raw .apk directly.
       - name: Publish direct APK download
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: test-build-${{ github.run_number }}
           name: ModularCore test build ${{ github.run_number }}
