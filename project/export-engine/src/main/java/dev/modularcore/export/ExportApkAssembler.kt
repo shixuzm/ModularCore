@@ -50,7 +50,7 @@ class ExportApkAssembler(context: Context) {
 
         val parent = outputApk.absoluteFile.parentFile ?: error("无法确定导出目录")
         check(parent.exists() || parent.mkdirs()) { "无法创建导出目录" }
-        val work = File(appContext.cacheDir, "apk-export-\u0024{System.nanoTime()}")
+        val work = File(appContext.cacheDir, "apk-export-" + System.nanoTime())
         check(work.mkdirs()) { "无法创建临时构建目录" }
         val unsigned = File(work, "assembled-unsigned.apk")
         val signed = File(work, "assembled-signed.apk")
@@ -145,7 +145,7 @@ class ExportApkAssembler(context: Context) {
 
         val verification = ApkVerifier.Builder(signedApk).build().verify()
         check(verification.isVerified) {
-            "导出 APK 签名验证失败：\u0024{verification.errors.joinToString("; ")}"
+            "导出 APK 签名验证失败：" + verification.errors.joinToString("; ")
         }
     }
 
