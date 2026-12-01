@@ -83,8 +83,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="$(find "$PROJECT_DIR" -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)"
-          test -n "$APK"
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
           test -s "$APK"
           echo "APK=$APK" >> "$GITHUB_ENV"
           sha256sum "$APK" | tee "$PROJECT_DIR/SHA256SUMS.txt"
