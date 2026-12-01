@@ -3,7 +3,7 @@ plugins {
 }
 android {
     namespace = "dev.modularcore.runtime"
-    compileSdk = 37
+    compileSdk = 36
     defaultConfig { minSdk = 26 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
